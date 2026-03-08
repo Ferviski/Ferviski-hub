@@ -1,0 +1,1262 @@
+-- ESP + AIMBOT + FOV + SMOOTH + COLOR PICKER + VISIBLE ONLY + SKELETON + HEAD DOT + SNAPLINES + CUSTOM KEY + KEYLOCK + HEALTHBAR + DISTANCE + SOUND ALERTS + STATS PANEL + SPEED MODIFIER + AUTO PICKUP + RADAR + FLIGHT + HEAL + AIM TARGET SELECTOR (BLOXSTRIKE - SOLARA COMPATIBLE)
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
+
+-- ===================== KEYLOCK SYSTEM =====================
+local OWNER_KEY = "ferviski"
+local VALID_KEYS = {["ferviski"] = math.huge}
+local ScriptActive = false
+
+local function CheckKey()
+    local gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+    gui.ResetOnSpawn = false
+    gui.Name = "KeyLockGUI"
+    gui.DisplayOrder = 999
+
+    local bgFrame = Instance.new("Frame", gui)
+    bgFrame.Size = UDim2.new(1, 0, 1, 0)
+    bgFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    bgFrame.BackgroundTransparency = 0.5
+    bgFrame.ZIndex = 1000
+
+    local mainFrame = Instance.new("Frame", gui)
+    mainFrame.Size = UDim2.new(0, 400, 0, 250)
+    mainFrame.Position = UDim2.new(0.5, -200, 0.5, -125)
+    mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    mainFrame.ZIndex = 1001
+    Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 15)
+
+    local title = Instance.new("TextLabel", mainFrame)
+    title.Size = UDim2.new(1, 0, 0, 50)
+    title.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
+    title.Text = "🔐 KEYLOCK"
+    title.TextColor3 = Color3.new(1, 1, 1)
+    title.TextSize = 20
+    title.Font = Enum.Font.GothamBold
+    title.ZIndex = 1002
+    Instance.new("UICorner", title).CornerRadius = UDim.new(0, 15)
+
+    local label = Instance.new("TextLabel", mainFrame)
+    label.Size = UDim2.new(1, -20, 0, 30)
+    label.Position = UDim2.new(0, 10, 0, 60)
+    label.BackgroundTransparency = 1
+    label.Text = "Digite sua Key:"
+    label.TextColor3 = Color3.fromRGB(200, 200, 200)
+    label.TextSize = 14
+    label.Font = Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 1002
+
+    local textInput = Instance.new("TextBox", mainFrame)
+    textInput.Size = UDim2.new(1, -20, 0, 40)
+    textInput.Position = UDim2.new(0, 10, 0, 95)
+    textInput.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    textInput.TextColor3 = Color3.new(1, 1, 1)
+    textInput.TextSize = 14
+    textInput.Text = ""
+    textInput.PlaceholderText = "ferviski"
+    textInput.PlaceholderColor3 = Color3.fromRGB(100, 100, 120)
+    textInput.Font = Enum.Font.Gotham
+    textInput.ZIndex = 1002
+    Instance.new("UICorner", textInput).CornerRadius = UDim.new(0, 8)
+    Instance.new("UIStroke", textInput).Color = Color3.fromRGB(50, 100, 200)
+    Instance.new("UIStroke", textInput).Thickness = 2
+
+    local statusLabel = Instance.new("TextLabel", mainFrame)
+    statusLabel.Size = UDim2.new(1, -20, 0, 25)
+    statusLabel.Position = UDim2.new(0, 10, 0, 140)
+    statusLabel.BackgroundTransparency = 1
+    statusLabel.Text = ""
+    statusLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+    statusLabel.TextSize = 12
+    statusLabel.Font = Enum.Font.Gotham
+    statusLabel.ZIndex = 1002
+
+    local submitBtn = Instance.new("TextButton", mainFrame)
+    submitBtn.Size = UDim2.new(1, -20, 0, 40)
+    submitBtn.Position = UDim2.new(0, 10, 0, 195)
+    submitBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+    submitBtn.Text = "✓ VERIFICAR"
+    submitBtn.TextColor3 = Color3.new(1, 1, 1)
+    submitBtn.TextSize = 14
+    submitBtn.Font = Enum.Font.GothamBold
+    submitBtn.ZIndex = 1002
+    Instance.new("UICorner", submitBtn).CornerRadius = UDim.new(0, 8)
+
+    local function VerifyKey()
+        local inputKey = textInput.Text:lower()
+        if VALID_KEYS[inputKey] then
+            statusLabel.Text = "✓ Acesso liberado!"
+            statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+            wait(1)
+            gui:Destroy()
+            ScriptActive = true
+        else
+            statusLabel.Text = "✗ Key inválida!"
+            statusLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+            textInput.Text = ""
+        end
+    end
+
+    submitBtn.MouseButton1Click:Connect(function() VerifyKey() end)
+    textInput.FocusLost:Connect(function(enterPressed) if enterPressed then VerifyKey() end end)
+
+    textInput:CaptureFocus()
+end
+
+CheckKey()
+while not ScriptActive do wait(0.1) end
+
+-- ===================== CONFIG =====================
+local AIM_KEY = Enum.UserInputType.MouseButton2
+local TOGGLE_KEY = Enum.KeyCode.Insert
+local AIM_TARGET = "Head" -- Head, Torso, Legs
+local ESPEnabled = false
+local BoxEnabled = false
+local AIMEnabled = false
+local FOVEnabled = true
+local VisibleOnly = false
+local SkeletonEnabled = false
+local SnaplinesEnabled = false
+local HealthbarEnabled = true
+local DistanceEnabled = true
+local SoundAlertsEnabled = true
+local StatsPanelEnabled = true
+local SpeedModifierEnabled = false
+local AutoPickupEnabled = false
+local RadarEnabled = true
+local FlightEnabled = false
+local HealEnabled = false
+local ChangingKey = false
+local ChangingToggleKey = false
+
+local FOV = 200
+local Smooth = 0.25
+local aiming = false
+local SpeedMultiplier = 1.5
+local FlightSpeed = 1
+local HealAmount = 50
+local HealCooldown = 0
+
+local FOVColor = Color3.fromRGB(0,255,0)
+local BoxColor = Color3.fromRGB(255,0,0)
+local ESPColor = Color3.fromRGB(255,0,0)
+local SkeletonColor = Color3.fromRGB(0,255,0)
+local SnaplinesColor = Color3.fromRGB(0,200,255)
+
+local ESPObjects = {}
+local SkeletonObjects = {}
+local HeadDots = {}
+local Snaplines = {}
+local HealthBars = {}
+local DistanceTexts = {}
+local RadarDrawing = nil
+local flying = false
+local bodyVelocity = nil
+local rootPart = nil
+local PlayerStats = {Kills = 0, Deaths = 0, Health = 100}
+
+local KeyNames = {
+    [Enum.KeyCode.E] = "E", [Enum.KeyCode.R] = "R", [Enum.KeyCode.T] = "T",
+    [Enum.KeyCode.F] = "F", [Enum.KeyCode.G] = "G", [Enum.KeyCode.X] = "X",
+    [Enum.KeyCode.C] = "C", [Enum.KeyCode.V] = "V", [Enum.KeyCode.Z] = "Z",
+    [Enum.KeyCode.LeftShift] = "LSHIFT", [Enum.KeyCode.LeftControl] = "LCTRL",
+    [Enum.KeyCode.LeftAlt] = "LALT", [Enum.UserInputType.MouseButton1] = "LMOUSE",
+    [Enum.UserInputType.MouseButton2] = "RMOUSE", [Enum.UserInputType.MouseButton3] = "MMOUSE",
+    [Enum.KeyCode.Q] = "Q", [Enum.KeyCode.W] = "W", [Enum.KeyCode.Insert] = "INSERT",
+    [Enum.KeyCode.Delete] = "DELETE", [Enum.KeyCode.Home] = "HOME",
+}
+
+-- ===================== UTILS =====================
+local function IsEnemy(p)
+    if p == LocalPlayer then return false end
+    if p.Team and LocalPlayer.Team then return p.Team ~= LocalPlayer.Team end
+    return p ~= LocalPlayer
+end
+
+local function ClearESP(p) if ESPObjects[p] then for _,o in pairs(ESPObjects[p]) do if o then pcall(function() o.Visible = false end) end end end end
+local function ClearSkeleton(p) if SkeletonObjects[p] then for _,l in pairs(SkeletonObjects[p]) do if l then pcall(function() l.Visible = false end) end end end if HeadDots[p] then pcall(function() HeadDots[p].Visible = false end) end end
+local function ClearSnapline(p) if Snaplines[p] then pcall(function() Snaplines[p].Visible = false end) end end
+local function ClearHealthbar(p) if HealthBars[p] then for _, obj in ipairs(HealthBars[p]) do if obj then pcall(function() obj.Visible = false end) end end end end
+local function ClearDistance(p) if DistanceTexts[p] then pcall(function() DistanceTexts[p].Visible = false end) end end
+
+local function UpdateESPColors() for p, objs in pairs(ESPObjects) do if objs[1] then pcall(function() objs[1].Color = BoxColor end) end end end
+local function UpdateSkeletonColors() for p, lines in pairs(SkeletonObjects) do for _, line in ipairs(lines) do if line then pcall(function() line.Color = SkeletonColor end) end end end for p, dot in pairs(HeadDots) do if dot then pcall(function() dot.Color = SkeletonColor end) end end end
+local function UpdateSnaplinesColors() for p, line in pairs(Snaplines) do if line then pcall(function() line.Color = SnaplinesColor end) end end end
+
+Players.PlayerRemoving:Connect(function(p)
+    if ESPObjects[p] then for _,o in pairs(ESPObjects[p]) do pcall(function() o:Remove() end) end end
+    if SkeletonObjects[p] then for _,l in pairs(SkeletonObjects[p]) do pcall(function() l:Remove() end) end end
+    if HeadDots[p] then pcall(function() HeadDots[p]:Remove() end) end
+    if Snaplines[p] then pcall(function() Snaplines[p]:Remove() end) end
+    if HealthBars[p] then for _, obj in ipairs(HealthBars[p]) do pcall(function() obj:Remove() end) end end
+    if DistanceTexts[p] then pcall(function() DistanceTexts[p]:Remove() end) end
+    ESPObjects[p], SkeletonObjects[p], HeadDots[p], Snaplines[p] = nil,nil,nil,nil
+    HealthBars[p], DistanceTexts[p] = nil, nil
+end)
+
+local function IsVisible(char)
+    if not char or not char:FindFirstChild("Head") then return false end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Blacklist
+    params.FilterDescendantsInstances = {LocalPlayer.Character, char}
+    return workspace:Raycast(Camera.CFrame.Position, char.Head.Position - Camera.CFrame.Position, params) == nil
+end
+
+local function GetCharacterSize(char)
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return 40, 60 end
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return 40, 60 end
+    local scale = hrp.Size.Y / 2
+    return math.max(25, 40 * scale), math.max(40, 60 * scale)
+end
+
+local function PlayAlertSound()
+    if not SoundAlertsEnabled then return end
+    local sound = Instance.new("Sound")
+    sound.SoundId = "rbxassetid://6062411882"
+    sound.Volume = 0.5
+    sound.Parent = workspace
+    game:GetService("Debris"):AddItem(sound, 0.5)
+    sound:Play()
+end
+
+local function StartFlight()
+    if not LocalPlayer.Character then return end
+    rootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not rootPart then return end
+    flying = true
+    local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if humanoid then humanoid.PlatformStand = true end
+    if bodyVelocity then bodyVelocity:Destroy() end
+    bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+    bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+    bodyVelocity.Parent = rootPart
+end
+
+local function StopFlight()
+    flying = false
+    local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if humanoid then humanoid.PlatformStand = false end
+    if bodyVelocity then bodyVelocity:Destroy() bodyVelocity = nil end
+end
+
+-- ===================== HEAL FUNCTION =====================
+local function Heal()
+    if not LocalPlayer.Character then return false end
+    local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return false end
+    local currentHealth = humanoid.Health
+    local maxHealth = humanoid.MaxHealth
+    if currentHealth >= maxHealth then return false end
+    local remotes = game:GetService("ReplicatedStorage"):GetDescendants()
+    for _, remote in ipairs(remotes) do
+        if remote:IsA("RemoteEvent") or remote:IsA("RemoteFunction") then
+            if remote.Name:lower():find("heal") or remote.Name:lower():find("health") or remote.Name:lower():find("restore") then
+                pcall(function() remote:FireServer(HealAmount) end)
+                pcall(function() remote:InvokeServer(HealAmount) end)
+                return true
+            end
+        end
+    end
+    pcall(function() humanoid.Health = math.min(humanoid.Health + HealAmount, maxHealth) end)
+    return true
+end
+
+-- ===================== MODERN UI =====================
+local gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 998
+gui.Name = "MainGUI"
+
+local mainFrame = Instance.new("Frame", gui)
+mainFrame.Size = UDim2.new(0, 850, 0, 520)
+mainFrame.Position = UDim2.new(0.5, -425, 0.5, -260)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+mainFrame.BorderSizePixel = 0
+mainFrame.ZIndex = 50
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 20)
+
+-- HEADER COM TABS
+local header = Instance.new("Frame", mainFrame)
+header.Size = UDim2.new(1, 0, 0, 70)
+header.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
+header.BorderSizePixel = 0
+header.ZIndex = 51
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 20)
+
+local headerTitle = Instance.new("TextLabel", header)
+headerTitle.Size = UDim2.new(0.3, 0, 1, 0)
+headerTitle.Position = UDim2.new(0, 15, 0, 0)
+headerTitle.BackgroundTransparency = 1
+headerTitle.Text = "⚙️ FERVISKI HUB"
+headerTitle.TextColor3 = Color3.new(1, 1, 1)
+headerTitle.TextSize = 22
+headerTitle.Font = Enum.Font.GothamBold
+headerTitle.TextXAlignment = Enum.TextXAlignment.Left
+headerTitle.ZIndex = 52
+
+-- TABS
+local tabs = {
+    {name = "AIM", icon = "🎯", color = Color3.fromRGB(0, 200, 255)},
+    {name = "ESP", icon = "👁️", color = Color3.fromRGB(255, 100, 100)},
+    {name = "MOV", icon = "🚀", color = Color3.fromRGB(100, 255, 100)},
+    {name = "MISC", icon = "⚡", color = Color3.fromRGB(255, 200, 0)},
+}
+
+local tabButtons = {}
+local activeTab = "AIM"
+
+for i, tab in ipairs(tabs) do
+    local tabBtn = Instance.new("TextButton", header)
+    tabBtn.Size = UDim2.new(0, 85, 0, 50)
+    tabBtn.Position = UDim2.new(0, 330 + (i-1) * 95, 0, 10)
+    tabBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    tabBtn.BorderSizePixel = 0
+    tabBtn.Text = tab.icon .. " " .. tab.name
+    tabBtn.TextColor3 = Color3.new(1, 1, 1)
+    tabBtn.TextSize = 12
+    tabBtn.Font = Enum.Font.GothamBold
+    tabBtn.ZIndex = 52
+    tabBtn.Active = true
+    tabBtn.Selectable = true
+    tabBtn.Modal = false
+    Instance.new("UICorner", tabBtn).CornerRadius = UDim.new(0, 8)
+    
+    table.insert(tabButtons, {btn = tabBtn, name = tab.name, color = tab.color})
+    
+    tabBtn.MouseButton1Click:Connect(function()
+        activeTab = tab.name
+        for _, t in ipairs(tabButtons) do
+            t.btn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+        end
+        tabBtn.BackgroundColor3 = tab.color
+    end)
+end
+
+-- MINIMIZE BUTTON
+local minBtn = Instance.new("TextButton", header)
+minBtn.Size = UDim2.new(0, 35, 0, 35)
+minBtn.Position = UDim2.new(1, -85, 0, 17.5)
+minBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 200)
+minBtn.BorderSizePixel = 0
+minBtn.Text = "−"
+minBtn.TextColor3 = Color3.new(1, 1, 1)
+minBtn.TextSize = 24
+minBtn.Font = Enum.Font.GothamBold
+minBtn.ZIndex = 52
+minBtn.Active = true
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 8)
+
+local isMinimized = false
+minBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    mainFrame.Visible = not isMinimized
+end)
+
+-- CLOSE BUTTON
+local closeBtn = Instance.new("TextButton", header)
+closeBtn.Size = UDim2.new(0, 35, 0, 35)
+closeBtn.Position = UDim2.new(1, -45, 0, 17.5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.BorderSizePixel = 0
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.TextSize = 18
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.ZIndex = 52
+closeBtn.Active = true
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+
+closeBtn.MouseButton1Click:Connect(function()
+    mainFrame:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.InOut, Enum.EasingStyle.Quad, 0.3, true)
+    wait(0.3)
+    gui:Destroy()
+end)
+
+-- CONTENT AREA
+local contentArea = Instance.new("Frame", mainFrame)
+contentArea.Size = UDim2.new(1, -30, 1, -100)
+contentArea.Position = UDim2.new(0, 15, 0, 85)
+contentArea.BackgroundTransparency = 1
+contentArea.ZIndex = 51
+
+-- FUNÇÃO PARA CRIAR CHECKBOX
+local function CreateCheckbox(parent, text, y, callback)
+    local container = Instance.new("Frame", parent)
+    container.Size = UDim2.new(1, 0, 0, 35)
+    container.Position = UDim2.new(0, 0, 0, y)
+    container.BackgroundTransparency = 1
+    container.ZIndex = 52
+
+    local checkbox = Instance.new("TextButton", container)
+    checkbox.Size = UDim2.new(0, 25, 0, 25)
+    checkbox.Position = UDim2.new(0, 0, 0, 5)
+    checkbox.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    checkbox.BorderSizePixel = 0
+    checkbox.Text = ""
+    checkbox.ZIndex = 52
+    Instance.new("UICorner", checkbox).CornerRadius = UDim.new(0, 4)
+    Instance.new("UIStroke", checkbox).Color = Color3.fromRGB(100, 100, 150)
+    Instance.new("UIStroke", checkbox).Thickness = 2
+
+    local label = Instance.new("TextLabel", container)
+    label.Size = UDim2.new(1, -35, 1, 0)
+    label.Position = UDim2.new(0, 35, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(200, 200, 200)
+    label.TextSize = 14
+    label.Font = Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 52
+
+    local isChecked = false
+    checkbox.MouseButton1Click:Connect(function()
+        isChecked = not isChecked
+        if isChecked then
+            checkbox.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+        else
+            checkbox.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+        end
+        callback(isChecked)
+    end)
+
+    return checkbox, label
+end
+
+-- FUNÇÃO PARA CRIAR SLIDER
+local function CreateSlider(parent, label_text, y, min, max, value, callback)
+    local container = Instance.new("Frame", parent)
+    container.Size = UDim2.new(1, 0, 0, 60)
+    container.Position = UDim2.new(0, 0, 0, y)
+    container.BackgroundTransparency = 1
+    container.ZIndex = 52
+
+    local label = Instance.new("TextLabel", container)
+    label.Size = UDim2.new(0.5, 0, 0, 20)
+    label.Position = UDim2.new(0, 0, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = label_text
+    label.TextColor3 = Color3.fromRGB(150, 150, 200)
+    label.TextSize = 12
+    label.Font = Enum.Font.GothamBold
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 53
+
+    local valueLabel = Instance.new("TextLabel", container)
+    valueLabel.Size = UDim2.new(0.5, 0, 0, 20)
+    valueLabel.Position = UDim2.new(0.5, 0, 0, 0)
+    valueLabel.BackgroundTransparency = 1
+    valueLabel.Text = tostring(math.floor(value * 100) / 100)
+    valueLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+    valueLabel.TextSize = 12
+    valueLabel.Font = Enum.Font.GothamBold
+    valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+    valueLabel.ZIndex = 53
+
+    local bar = Instance.new("Frame", container)
+    bar.Size = UDim2.new(1, 0, 0, 8)
+    bar.Position = UDim2.new(0, 0, 0, 25)
+    bar.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    bar.BorderSizePixel = 0
+    bar.ZIndex = 52
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 4)
+
+    local knob = Instance.new("Frame", bar)
+    knob.Size = UDim2.new(0, 15, 0, 15)
+    knob.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+    knob.BorderSizePixel = 0
+    knob.ZIndex = 53
+    knob.Active = true
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(0, 7)
+
+    local function set(v)
+        local rel = (v - min) / (max - min)
+        knob.Position = UDim2.new(rel, -7.5, -0.35, -7.5)
+        valueLabel.Text = tostring(math.floor(v * 100) / 100)
+        callback(v)
+    end
+    set(value)
+
+    local drag = false
+    knob.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = true end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = false end
+    end)
+
+    RunService.RenderStepped:Connect(function()
+        if drag then
+            local rel = math.clamp((UIS:GetMouseLocation().X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+            set(min + (max - min) * rel)
+        end
+    end)
+
+    return container
+end
+
+-- FUNÇÃO PARA CRIAR COLOR PICKER
+local function CreateColorPicker(parent, label_text, y, currentColor, callback)
+    local container = Instance.new("Frame", parent)
+    container.Size = UDim2.new(1, 0, 0, 50)
+    container.Position = UDim2.new(0, 0, 0, y)
+    container.BackgroundTransparency = 1
+    container.ZIndex = 52
+
+    local label = Instance.new("TextLabel", container)
+    label.Size = UDim2.new(0.6, 0, 0, 20)
+    label.Position = UDim2.new(0, 0, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = label_text
+    label.TextColor3 = Color3.fromRGB(150, 150, 200)
+    label.TextSize = 12
+    label.Font = Enum.Font.GothamBold
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 53
+
+    local colorDisplay = Instance.new("TextButton", container)
+    colorDisplay.Size = UDim2.new(0.35, 0, 0, 20)
+    colorDisplay.Position = UDim2.new(0.65, 0, 0, 0)
+    colorDisplay.BackgroundColor3 = currentColor
+    colorDisplay.BorderSizePixel = 0
+    colorDisplay.Text = ""
+    colorDisplay.ZIndex = 52
+    colorDisplay.Active = true
+    Instance.new("UICorner", colorDisplay).CornerRadius = UDim.new(0, 4)
+    Instance.new("UIStroke", colorDisplay).Color = Color3.fromRGB(100, 100, 150)
+    Instance.new("UIStroke", colorDisplay).Thickness = 1
+
+    local colorPanel = Instance.new("Frame", container)
+    colorPanel.Size = UDim2.new(1, 0, 0, 25)
+    colorPanel.Position = UDim2.new(0, 0, 0, 23)
+    colorPanel.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    colorPanel.BorderSizePixel = 0
+    colorPanel.Visible = false
+    colorPanel.ZIndex = 53
+    Instance.new("UICorner", colorPanel).CornerRadius = UDim.new(0, 4)
+
+    local colors = {
+        Color3.fromRGB(255, 0, 0),
+        Color3.fromRGB(0, 255, 0),
+        Color3.fromRGB(0, 170, 255),
+        Color3.fromRGB(255, 255, 0),
+        Color3.fromRGB(255, 0, 255),
+        Color3.fromRGB(255, 255, 255)
+    }
+
+    for i, color in ipairs(colors) do
+        local colorBtn = Instance.new("TextButton", colorPanel)
+        colorBtn.Size = UDim2.new(0.15, -2, 1, 0)
+        colorBtn.Position = UDim2.new((i-1) * 0.16, 2, 0, 0)
+        colorBtn.BackgroundColor3 = color
+        colorBtn.BorderSizePixel = 0
+        colorBtn.Text = ""
+        colorBtn.ZIndex = 54
+        colorBtn.Active = true
+        Instance.new("UICorner", colorBtn).CornerRadius = UDim.new(0, 3)
+
+        colorBtn.MouseButton1Click:Connect(function()
+            colorDisplay.BackgroundColor3 = color
+            callback(color)
+            colorPanel.Visible = false
+        end)
+    end
+
+    colorDisplay.MouseButton1Click:Connect(function()
+        colorPanel.Visible = not colorPanel.Visible
+    end)
+
+    return container
+end
+
+-- FUNÇÃO PARA CRIAR TARGET SELECTOR
+local function CreateTargetSelector(parent, y)
+    local container = Instance.new("Frame", parent)
+    container.Size = UDim2.new(1, 0, 0, 50)
+    container.Position = UDim2.new(0, 0, 0, y)
+    container.BackgroundTransparency = 1
+    container.ZIndex = 52
+
+    local label = Instance.new("TextLabel", container)
+    label.Size = UDim2.new(0.4, 0, 0, 20)
+    label.Position = UDim2.new(0, 0, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = "AIM TARGET"
+    label.TextColor3 = Color3.fromRGB(150, 150, 200)
+    label.TextSize = 12
+    label.Font = Enum.Font.GothamBold
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 53
+
+    local targetBtn = Instance.new("TextButton", container)
+    targetBtn.Size = UDim2.new(0.55, 0, 0, 20)
+    targetBtn.Position = UDim2.new(0.45, 0, 0, 0)
+    targetBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    targetBtn.BorderSizePixel = 0
+    targetBtn.Text = "HEAD ▼"
+    targetBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+    targetBtn.TextSize = 12
+    targetBtn.Font = Enum.Font.GothamBold
+    targetBtn.ZIndex = 52
+    targetBtn.Active = true
+    Instance.new("UICorner", targetBtn).CornerRadius = UDim.new(0, 4)
+
+    local dropdown = Instance.new("Frame", container)
+    dropdown.Size = UDim2.new(0.55, 0, 0, 90)
+    dropdown.Position = UDim2.new(0.45, 0, 0, 22)
+    dropdown.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    dropdown.BorderSizePixel = 0
+    dropdown.Visible = false
+    dropdown.ZIndex = 53
+    Instance.new("UICorner", dropdown).CornerRadius = UDim.new(0, 4)
+
+    local targets = {"HEAD", "TORSO", "LEGS"}
+    
+    for i, targetName in ipairs(targets) do
+        local targetOption = Instance.new("TextButton", dropdown)
+        targetOption.Size = UDim2.new(1, 0, 0, 28)
+        targetOption.Position = UDim2.new(0, 0, 0, (i-1) * 28)
+        targetOption.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+        targetOption.BorderSizePixel = 0
+        targetOption.Text = targetName
+        targetOption.TextColor3 = Color3.fromRGB(200, 200, 200)
+        targetOption.TextSize = 12
+        targetOption.Font = Enum.Font.Gotham
+        targetOption.ZIndex = 54
+        targetOption.Active = true
+
+        targetOption.MouseButton1Click:Connect(function()
+            AIM_TARGET = targetName
+            targetBtn.Text = targetName .. " ▼"
+            if targetName == "HEAD" then
+                targetBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
+            elseif targetName == "TORSO" then
+                targetBtn.TextColor3 = Color3.fromRGB(255, 200, 0)
+            else
+                targetBtn.TextColor3 = Color3.fromRGB(200, 100, 255)
+            end
+            dropdown.Visible = false
+        end)
+
+        targetOption.MouseEnter:Connect(function()
+            targetOption.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+        end)
+
+        targetOption.MouseLeave:Connect(function()
+            targetOption.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+        end)
+    end
+
+    targetBtn.MouseButton1Click:Connect(function()
+        dropdown.Visible = not dropdown.Visible
+    end)
+
+    return container
+end
+
+-- AIM TAB CONTENT
+local aimContent = Instance.new("Frame", contentArea)
+aimContent.Size = UDim2.new(1, 0, 1, 0)
+aimContent.BackgroundTransparency = 1
+aimContent.ZIndex = 51
+
+CreateCheckbox(aimContent, "ENABLE AIM", 10, function(v) AIMEnabled = v end)
+CreateCheckbox(aimContent, "ENABLE FOV", 50, function(v) FOVEnabled = v end)
+CreateSlider(aimContent, "FOV RADIUS", 90, 50, 600, FOV, function(v) FOV = v end)
+CreateColorPicker(aimContent, "FOV COLOR", 160, FOVColor, function(c) FOVColor = c end)
+CreateSlider(aimContent, "SMOOTH", 210, 0.05, 0.9, Smooth, function(v) Smooth = v end)
+CreateTargetSelector(aimContent, 280)
+CreateCheckbox(aimContent, "ONLY VISIBLE", 340, function(v) VisibleOnly = v end)
+
+local aimKeyBtn = Instance.new("TextButton", aimContent)
+aimKeyBtn.Size = UDim2.new(1, 0, 0, 35)
+aimKeyBtn.Position = UDim2.new(0, 0, 0, 390)
+aimKeyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+aimKeyBtn.BorderSizePixel = 0
+aimKeyBtn.Text = "AIM KEY: RMOUSE"
+aimKeyBtn.TextColor3 = Color3.fromRGB(200, 200, 255)
+aimKeyBtn.TextSize = 12
+aimKeyBtn.Font = Enum.Font.GothamBold
+aimKeyBtn.ZIndex = 52
+aimKeyBtn.Active = true
+Instance.new("UICorner", aimKeyBtn).CornerRadius = UDim.new(0, 8)
+
+aimKeyBtn.MouseButton1Click:Connect(function()
+    if not ChangingKey and not ChangingToggleKey then
+        ChangingKey = true
+        aimKeyBtn.Text = "PRESSIONE UMA TECLA..."
+        aimKeyBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 150)
+    end
+end)
+
+UIS.InputBegan:Connect(function(input, gameProcessed)
+    if ChangingKey and not gameProcessed then
+        local keyPressed = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
+        if KeyNames[keyPressed] then
+            AIM_KEY = keyPressed
+            ChangingKey = false
+            aimKeyBtn.Text = "AIM KEY: " .. KeyNames[keyPressed]
+            aimKeyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+        end
+    end
+end)
+
+-- ESP TAB CONTENT
+local espContent = Instance.new("Frame", contentArea)
+espContent.Size = UDim2.new(1, 0, 1, 0)
+espContent.BackgroundTransparency = 1
+espContent.Visible = false
+espContent.ZIndex = 51
+
+CreateCheckbox(espContent, "ENABLE ESP", 10, function(v) ESPEnabled = v end)
+CreateCheckbox(espContent, "BOX", 50, function(v) BoxEnabled = v end)
+CreateColorPicker(espContent, "BOX COLOR", 85, BoxColor, function(c) BoxColor = c UpdateESPColors() end)
+
+CreateCheckbox(espContent, "SKELETON", 140, function(v) SkeletonEnabled = v end)
+CreateColorPicker(espContent, "SKELETON COLOR", 175, SkeletonColor, function(c) SkeletonColor = c UpdateSkeletonColors() end)
+
+CreateCheckbox(espContent, "SNAPLINES", 230, function(v) SnaplinesEnabled = v end)
+CreateColorPicker(espContent, "SNAPLINES COLOR", 265, SnaplinesColor, function(c) SnaplinesColor = c UpdateSnaplinesColors() end)
+
+CreateCheckbox(espContent, "RADAR", 320, function(v) RadarEnabled = v end)
+CreateCheckbox(espContent, "SOUND ALERTS", 360, function(v) SoundAlertsEnabled = v end)
+CreateCheckbox(espContent, "STATS PANEL", 400, function(v) StatsPanelEnabled = v end)
+
+-- MOV TAB CONTENT
+local movContent = Instance.new("Frame", contentArea)
+movContent.Size = UDim2.new(1, 0, 1, 0)
+movContent.BackgroundTransparency = 1
+movContent.Visible = false
+movContent.ZIndex = 51
+
+CreateCheckbox(movContent, "ENABLE FLIGHT", 10, function(v)
+    FlightEnabled = v
+    if FlightEnabled then StartFlight() else StopFlight() end
+end)
+
+CreateSlider(movContent, "FLIGHT SPEED", 50, 0.5, 3, FlightSpeed, function(v) FlightSpeed = v end)
+
+CreateCheckbox(movContent, "SPEED MODIFIER", 120, function(v) SpeedModifierEnabled = v end)
+CreateSlider(movContent, "SPEED MULTIPLIER", 160, 1, 3, SpeedMultiplier, function(v) SpeedMultiplier = v end)
+
+CreateCheckbox(movContent, "AUTO PICKUP", 230, function(v) AutoPickupEnabled = v end)
+CreateCheckbox(movContent, "HEAL AUTO", 270, function(v) HealEnabled = v end)
+CreateSlider(movContent, "HEAL AMOUNT", 310, 10, 200, HealAmount, function(v) HealAmount = v end)
+
+-- MISC TAB CONTENT
+local miscContent = Instance.new("Frame", contentArea)
+miscContent.Size = UDim2.new(1, 0, 1, 0)
+miscContent.BackgroundTransparency = 1
+miscContent.Visible = false
+miscContent.ZIndex = 51
+
+local toggleKeyBtn = Instance.new("TextButton", miscContent)
+toggleKeyBtn.Size = UDim2.new(1, 0, 0, 50)
+toggleKeyBtn.Position = UDim2.new(0, 0, 0, 20)
+toggleKeyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+toggleKeyBtn.BorderSizePixel = 0
+toggleKeyBtn.Text = "TOGGLE PANEL KEY: INSERT"
+toggleKeyBtn.TextColor3 = Color3.fromRGB(200, 200, 255)
+toggleKeyBtn.TextSize = 13
+toggleKeyBtn.Font = Enum.Font.GothamBold
+toggleKeyBtn.ZIndex = 52
+toggleKeyBtn.Active = true
+Instance.new("UICorner", toggleKeyBtn).CornerRadius = UDim.new(0, 8)
+
+toggleKeyBtn.MouseButton1Click:Connect(function()
+    if not ChangingToggleKey and not ChangingKey then
+        ChangingToggleKey = true
+        toggleKeyBtn.Text = "PRESSIONE UMA TECLA..."
+        toggleKeyBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 150)
+    end
+end)
+
+UIS.InputBegan:Connect(function(input, gameProcessed)
+    if ChangingToggleKey and not gameProcessed then
+        local keyPressed = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
+        if KeyNames[keyPressed] then
+            TOGGLE_KEY = keyPressed
+            ChangingToggleKey = false
+            toggleKeyBtn.Text = "TOGGLE PANEL KEY: " .. KeyNames[keyPressed]
+            toggleKeyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+        end
+    end
+end)
+
+local infoLabel = Instance.new("TextLabel", miscContent)
+infoLabel.Size = UDim2.new(1, 0, 1, -80)
+infoLabel.Position = UDim2.new(0, 0, 0, 75)
+infoLabel.BackgroundTransparency = 1
+infoLabel.Text = "🎮 FERVISKI HUB v2.0\n\n✅ Todos os recursos funcionando\n\n📌 Clique no botão acima para mudar a tecla de abrir/fechar o painel\n\n🔥 Desenvolvido com qualidade\n\n⌨️ Padrão: INSERT"
+infoLabel.TextColor3 = Color3.fromRGB(150, 150, 200)
+infoLabel.TextSize = 12
+infoLabel.Font = Enum.Font.Gotham
+infoLabel.TextXAlignment = Enum.TextXAlignment.Center
+infoLabel.TextYAlignment = Enum.TextYAlignment.Top
+infoLabel.ZIndex = 52
+
+-- TAB SWITCHING
+for _, tab in ipairs(tabButtons) do
+    if tab.name == "AIM" then tab.btn.BackgroundColor3 = Color3.fromRGB(0, 200, 255) end
+end
+
+RunService.RenderStepped:Connect(function()
+    aimContent.Visible = (activeTab == "AIM")
+    espContent.Visible = (activeTab == "ESP")
+    movContent.Visible = (activeTab == "MOV")
+    miscContent.Visible = (activeTab == "MISC")
+end)
+
+-- TOGGLE PANEL COM TECLA
+UIS.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and not ChangingKey and not ChangingToggleKey then
+        if input.KeyCode == TOGGLE_KEY or input.KeyCode == Enum.KeyCode.Insert then
+            mainFrame.Visible = not mainFrame.Visible
+        end
+    end
+end)
+
+-- ===================== AIMBOT =====================
+local function GetTargetPart(char)
+    if AIM_TARGET == "HEAD" then
+        return char:FindFirstChild("Head")
+    elseif AIM_TARGET == "TORSO" then
+        return char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    elseif AIM_TARGET == "LEGS" then
+        return char:FindFirstChild("LeftLowerLeg") or char:FindFirstChild("LeftFoot") or char:FindFirstChild("Left Leg")
+    end
+    return char:FindFirstChild("Head")
+end
+
+local function GetTarget()
+    local closest, dist = nil, FOV
+    local mouse = UIS:GetMouseLocation()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if IsEnemy(p) and p.Character and p.Character:FindFirstChild("Head") then
+            local pos, vis = Camera:WorldToViewportPoint(p.Character.Head.Position)
+            if vis then
+                local mag = (Vector2.new(pos.X, pos.Y) - mouse).Magnitude
+                if mag < dist and (not VisibleOnly or IsVisible(p.Character)) then
+                    dist = mag
+                    closest = p
+                end
+            end
+        end
+    end
+    return closest
+end
+
+UIS.InputBegan:Connect(function(i)
+    if not ChangingKey and not ChangingToggleKey then
+        if i.KeyCode == AIM_KEY or i.UserInputType == AIM_KEY then aiming = true end
+    end
+end)
+
+UIS.InputEnded:Connect(function(i)
+    if not ChangingKey and not ChangingToggleKey then
+        if i.KeyCode == AIM_KEY or i.UserInputType == AIM_KEY then aiming = false end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if AIMEnabled and aiming then
+        local t = GetTarget()
+        if t and t.Character then
+            local targetPart = GetTargetPart(t.Character)
+            if targetPart then
+                local smoothFactor = math.clamp(1 - Smooth, 0.02, 0.5)
+                local targetCFrame = CFrame.new(Camera.CFrame.Position, targetPart.Position)
+                Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, smoothFactor)
+                PlayAlertSound()
+            end
+        end
+    end
+end)
+
+-- ===================== FLIGHT MOVEMENT =====================
+RunService.RenderStepped:Connect(function()
+    if flying and bodyVelocity and rootPart then
+        local moveDirection = Vector3.new(0, 0, 0)
+        if UIS:IsKeyDown(Enum.KeyCode.W) then moveDirection = moveDirection + Camera.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.S) then moveDirection = moveDirection - Camera.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.A) then moveDirection = moveDirection - Camera.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.D) then moveDirection = moveDirection + Camera.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then moveDirection = moveDirection + Vector3.new(0, 1, 0) end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then moveDirection = moveDirection + Vector3.new(0, -1, 0) end
+        if moveDirection.Magnitude > 0 then moveDirection = moveDirection.Unit end
+        bodyVelocity.Velocity = moveDirection * (50 * FlightSpeed)
+    end
+end)
+
+-- ===================== HEAL SYSTEM =====================
+RunService.RenderStepped:Connect(function()
+    if HealEnabled then
+        HealCooldown = HealCooldown - 1
+        if HealCooldown <= 0 then
+            Heal()
+            HealCooldown = 60
+        end
+    end
+end)
+
+-- ===================== FOV CIRCLE =====================
+local circle = Drawing.new("Circle")
+circle.NumSides = 100
+circle.Thickness = 1.5
+circle.Filled = false
+
+RunService.RenderStepped:Connect(function()
+    circle.Visible = FOVEnabled
+    circle.Radius = FOV
+    circle.Color = FOVColor
+    circle.Position = UIS:GetMouseLocation()
+end)
+
+-- ===================== ESP BOX + HEALTHBAR + DISTANCE =====================
+RunService.RenderStepped:Connect(function()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer then continue end
+        if ESPEnabled and IsEnemy(p) and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local width, height = GetCharacterSize(p.Character)
+                local pos, vis = Camera:WorldToViewportPoint(hrp.Position)
+
+                if vis then
+                    if BoxEnabled then
+                        if not ESPObjects[p] then
+                            local box = Drawing.new("Square")
+                            box.Thickness = 2
+                            box.Filled = false
+                            box.Color = BoxColor
+                            ESPObjects[p] = {box}
+                        end
+                        if ESPObjects[p][1] then
+                            ESPObjects[p][1].Size = Vector2.new(width, height)
+                            ESPObjects[p][1].Position = Vector2.new(pos.X - width / 2, pos.Y - height / 2)
+                            ESPObjects[p][1].Visible = true
+                            ESPObjects[p][1].Color = BoxColor
+                        end
+                    else
+                        ClearESP(p)
+                    end
+
+                    if HealthbarEnabled then
+                        local headPos, headVis = Camera:WorldToViewportPoint(p.Character.Head.Position)
+                        if headVis then
+                            if not HealthBars[p] then
+                                local bg = Drawing.new("Square")
+                                bg.Thickness = 1
+                                bg.Filled = true
+                                bg.Color = Color3.fromRGB(30, 30, 30)
+
+                                local bar = Drawing.new("Square")
+                                bar.Thickness = 1
+                                bar.Filled = true
+                                bar.Color = Color3.fromRGB(0, 255, 0)
+
+                                HealthBars[p] = {bg, bar}
+                            end
+                            if HealthBars[p] then
+                                local healthPercent = math.max(0, hum.Health / hum.MaxHealth)
+                                local barWidth, barHeight = 40, 5
+                                if HealthBars[p][1] then
+                                    HealthBars[p][1].Size = Vector2.new(barWidth + 2, barHeight + 2)
+                                    HealthBars[p][1].Position = Vector2.new(headPos.X - barWidth / 2 - 1, headPos.Y - 20)
+                                    HealthBars[p][1].Visible = true
+                                end
+                                if HealthBars[p][2] then
+                                    HealthBars[p][2].Size = Vector2.new(barWidth * healthPercent, barHeight)
+                                    HealthBars[p][2].Position = Vector2.new(headPos.X - barWidth / 2, headPos.Y - 19)
+                                    HealthBars[p][2].Color = healthPercent > 0.5 and Color3.fromRGB(0, 255, 0) or healthPercent > 0.25 and Color3.fromRGB(255, 255, 0) or Color3.fromRGB(255, 0, 0)
+                                    HealthBars[p][2].Visible = true
+                                end
+                            end
+                        else
+                            ClearHealthbar(p)
+                        end
+                    else
+                        ClearHealthbar(p)
+                    end
+
+                    if DistanceEnabled then
+                        local headPos, headVis = Camera:WorldToViewportPoint(p.Character.Head.Position)
+                        if headVis then
+                            local distance = (hrp.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+                            if not DistanceTexts[p] then
+                                local txt = Drawing.new("Text")
+                                txt.Color = Color3.fromRGB(255, 255, 255)
+                                txt.Size = 16
+                                DistanceTexts[p] = txt
+                            end
+                            if DistanceTexts[p] then
+                                DistanceTexts[p].Text = string.format("%.0f m", distance)
+                                DistanceTexts[p].Position = Vector2.new(headPos.X + 30, headPos.Y - 20)
+                                DistanceTexts[p].Visible = true
+                            end
+                        else
+                            ClearDistance(p)
+                        end
+                    else
+                        ClearDistance(p)
+                    end
+                else
+                    ClearESP(p)
+                    ClearHealthbar(p)
+                    ClearDistance(p)
+                end
+            else
+                ClearESP(p)
+                ClearHealthbar(p)
+                ClearDistance(p)
+            end
+        else
+            ClearESP(p)
+            ClearHealthbar(p)
+            ClearDistance(p)
+        end
+    end
+end)
+
+-- ===================== SNAPLINES =====================
+RunService.RenderStepped:Connect(function()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if SnaplinesEnabled and ESPEnabled and IsEnemy(p) and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                if not Snaplines[p] then
+                    local line = Drawing.new("Line")
+                    line.Thickness = 2
+                    line.Color = SnaplinesColor
+                    Snaplines[p] = line
+                end
+
+                local playerPos = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Head")
+                if playerPos and Snaplines[p] then
+                    local screenPos, vis = Camera:WorldToViewportPoint(hrp.Position)
+                    if vis then
+                        Snaplines[p].From = UIS:GetMouseLocation()
+                        Snaplines[p].To = Vector2.new(screenPos.X, screenPos.Y)
+                        Snaplines[p].Visible = true
+                        Snaplines[p].Color = SnaplinesColor
+                    else
+                        ClearSnapline(p)
+                    end
+                end
+            end
+        else
+            ClearSnapline(p)
+        end
+    end
+end)
+
+-- ===================== SKELETON + HEAD DOT =====================
+local Bones_R15 = {
+    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
+    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
+    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
+    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"}
+}
+
+local Bones_R6 = {
+    {"Head", "Torso"},
+    {"Torso", "Left Upper Arm"}, {"Left Upper Arm", "Left Lower Arm"}, {"Left Lower Arm", "Left Hand"},
+    {"Torso", "Right Upper Arm"}, {"Right Upper Arm", "Right Lower Arm"}, {"Right Lower Arm", "Right Hand"},
+    {"Torso", "Left Upper Leg"}, {"Left Upper Leg", "Left Lower Leg"}, {"Left Lower Leg", "Left Foot"},
+    {"Torso", "Right Upper Leg"}, {"Right Upper Leg", "Right Lower Leg"}, {"Right Lower Leg", "Right Foot"}
+}
+
+local function GetBonesForCharacter(char)
+    if char:FindFirstChild("UpperTorso") then
+        return Bones_R15
+    elseif char:FindFirstChild("Torso") then
+        return Bones_R6
+    end
+    return Bones_R15
+end
+
+RunService.RenderStepped:Connect(function()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if SkeletonEnabled and ESPEnabled and IsEnemy(p) and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+
+            if hrp and hum and hum.Health > 0 then
+                local hrpPos, hrpVis = Camera:WorldToViewportPoint(hrp.Position)
+
+                if hrpVis then
+                    if not SkeletonObjects[p] then
+                        local bones = GetBonesForCharacter(p.Character)
+                        SkeletonObjects[p] = {}
+                        for i = 1, #bones do
+                            local l = Drawing.new("Line")
+                            l.Thickness = 1.5
+                            l.Color = SkeletonColor
+                            SkeletonObjects[p][i] = l
+                        end
+                    end
+                    if not HeadDots[p] then
+                        local d = Drawing.new("Circle")
+                        d.Radius = 5
+                        d.Filled = true
+                        d.Color = SkeletonColor
+                        HeadDots[p] = d
+                    end
+
+                    local bones = GetBonesForCharacter(p.Character)
+                    for i, b in ipairs(bones) do
+                        local a = p.Character:FindFirstChild(b[1])
+                        local c = p.Character:FindFirstChild(b[2])
+                        if a and c and SkeletonObjects[p] and SkeletonObjects[p][i] then
+                            local ap, av = Camera:WorldToViewportPoint(a.Position)
+                            local cp, cv = Camera:WorldToViewportPoint(c.Position)
+                            local l = SkeletonObjects[p][i]
+                            if av and cv then
+                                l.From = Vector2.new(ap.X, ap.Y)
+                                l.To = Vector2.new(cp.X, cp.Y)
+                                l.Visible = true
+                                l.Color = SkeletonColor
+                            else
+                                l.Visible = false
+                            end
+                        end
+                    end
+
+                    local head = p.Character:FindFirstChild("Head")
+                    if head and HeadDots[p] then
+                        local hp, hv = Camera:WorldToViewportPoint(head.Position)
+                        if hv then
+                            HeadDots[p].Position = Vector2.new(hp.X, hp.Y)
+                            HeadDots[p].Visible = true
+                            HeadDots[p].Color = SkeletonColor
+                        else
+                            HeadDots[p].Visible = false
+                        end
+                    end
+                else
+                    ClearSkeleton(p)
+                end
+            else
+                ClearSkeleton(p)
+            end
+        else
+            ClearSkeleton(p)
+        end
+    end
+end)
+
+-- ===================== SPEED MODIFIER =====================
+RunService.RenderStepped:Connect(function()
+    if SpeedModifierEnabled and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.WalkSpeed = 16 * SpeedMultiplier
+        end
+    elseif LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.WalkSpeed = 16
+        end
+    end
+end)
+
+-- ===================== AUTO PICKUP =====================
+RunService.RenderStepped:Connect(function()
+    if AutoPickupEnabled and LocalPlayer.Character then
+        local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            for _, part in ipairs(workspace:GetChildren()) do
+                if part:IsA("BasePart") and part ~= hrp then
+                    local distance = (part.Position - hrp.Position).Magnitude
+                    if distance < 50 then
+                        part.CFrame = hrp.CFrame + hrp.CFrame.LookVector * 5
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ===================== RADAR =====================
+local radarSize = 150
+local radarPos = Vector2.new(1920 - radarSize - 20, 20)
+
+RunService.RenderStepped:Connect(function()
+    if RadarEnabled then
+        if not RadarDrawing then
+            RadarDrawing = Drawing.new("Square")
+            RadarDrawing.Filled = true
+            RadarDrawing.Color = Color3.fromRGB(20, 20, 20)
+            RadarDrawing.Transparency = 0.7
+        end
+
+        RadarDrawing.Size = Vector2.new(radarSize, radarSize)
+        RadarDrawing.Position = radarPos
+        RadarDrawing.Visible = true
+
+        local playerPos = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if playerPos then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if IsEnemy(p) and p.Character then
+                    local enemyHrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    if enemyHrp then
+                        local relativePos = (enemyHrp.Position - playerPos.Position)
+                        local radarX = radarPos.X + (radarSize / 2) + (relativePos.X / 50)
+                        local radarY = radarPos.Y + (radarSize / 2) + (relativePos.Z / 50)
+
+                        if radarX > radarPos.X and radarX < radarPos.X + radarSize and
+                            radarY > radarPos.Y and radarY < radarPos.Y + radarSize then
+                            local dot = Drawing.new("Circle")
+                            dot.Radius = 3
+                            dot.Color = Color3.fromRGB(255, 0, 0)
+                            dot.Position = Vector2.new(radarX, radarY)
+                            dot.Filled = true
+                            task.delay(0.1, function()
+                                pcall(function()
+                                    dot:Remove()
+                                end)
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ===================== STATS PANEL =====================
+local statsText = Drawing.new("Text")
+statsText.Size = 18
+statsText.Color = Color3.fromRGB(255, 255, 255)
+
+RunService.RenderStepped:Connect(function()
+    if StatsPanelEnabled then
+        local localHum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if localHum then
+            PlayerStats.Health = math.floor(localHum.Health)
+        end
+
+        statsText.Text = string.format("Health: %d | Kills: %d | Deaths: %d",
+            PlayerStats.Health, PlayerStats.Kills, PlayerStats.Deaths)
+        statsText.Position = Vector2.new(20, 20)
+        statsText.Visible = true
+    else
+        statsText.Visible = false
+    end
+end)
+
+print("✅ Script iniciado com sucesso!")
+print("🎨 Target Selector ADICIONADO na aba AIM")
+print("🔑 Key: ferviski")
+print("🎯 Selecione o alvo: HEAD, TORSO ou LEGS")
