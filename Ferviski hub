@@ -1,4 +1,4 @@
--- ESP + AIMBOT + FOV + SMOOTH + COLOR PICKER + VISIBLE ONLY + SKELETON + HEAD DOT + SNAPLINES + CUSTOM KEY + KEYLOCK + HEALTHBAR + DISTANCE + SOUND ALERTS + STATS PANEL + SPEED MODIFIER + AUTO PICKUP + RADAR + FLIGHT + HEAL + AIM TARGET SELECTOR + CHAMS + COLOR TRACER + SILENT AIM FIXED - XENO COMPATIBLE
+-- ESP + AIMBOT + FOV + SMOOTH + COLOR PICKER + VISIBLE ONLY + SKELETON + HEAD DOT + SNAPLINES + CUSTOM KEY + KEYLOCK + HEALTHBAR + DISTANCE + SOUND ALERTS + STATS PANEL + SPEED MODIFIER + AUTO PICKUP + RADAR + FLIGHT + HEAL + AIM TARGET SELECTOR + WALLHACK + NAMETAGS + TRACERS + PREDICTION (BLOXSTRIKE - SOLARA COMPATIBLE)
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -132,23 +132,13 @@ local AutoPickupEnabled = false
 local RadarEnabled = true
 local FlightEnabled = false
 local HealEnabled = false
+local WallhackEnabled = false
+local NametagsEnabled = false
+local TracersEnabled = false
+local PredictionEnabled = false
+local OptimizationEnabled = false
 local ChangingKey = false
 local ChangingToggleKey = false
-
--- CHAMS AND TRACER CONFIG
-local ChamsEnabled = false
-local HeadChamsEnabled = false
-local HandChamsEnabled = false
-local WeaponChamsEnabled = false
-local ColorTracerEnabled = false
-local ChamsColor = Color3.fromRGB(0, 255, 100)
-local TracerColor = Color3.fromRGB(255, 0, 200)
-
--- SILENT AIM CONFIG - FIXED
-local SilentAimEnabled = false
-local SilentAimFOV = 150
-local SilentAimFOVColor = Color3.fromRGB(100, 200, 255)
-local MissChance = 0
 
 local FOV = 200
 local Smooth = 0.25
@@ -157,12 +147,15 @@ local SpeedMultiplier = 1.5
 local FlightSpeed = 1
 local HealAmount = 50
 local HealCooldown = 0
+local PredictionAmount = 0.1
 
 local FOVColor = Color3.fromRGB(0,255,0)
 local BoxColor = Color3.fromRGB(255,0,0)
 local ESPColor = Color3.fromRGB(255,0,0)
 local SkeletonColor = Color3.fromRGB(0,255,0)
 local SnaplinesColor = Color3.fromRGB(0,200,255)
+local NametagColor = Color3.fromRGB(255, 255, 0)
+local TracerColor = Color3.fromRGB(255, 0, 255)
 
 local ESPObjects = {}
 local SkeletonObjects = {}
@@ -170,11 +163,8 @@ local HeadDots = {}
 local Snaplines = {}
 local HealthBars = {}
 local DistanceTexts = {}
-local HandChamLayers = {}
-local HeadChamLayer = {}
-local WeaponChamLayers = {}
-local TracerDrawings = {}
-local SilentAimCircle = nil
+local Nametags = {}
+local Tracers = {}
 local RadarDrawing = nil
 local flying = false
 local bodyVelocity = nil
@@ -204,31 +194,8 @@ local function ClearSkeleton(p) if SkeletonObjects[p] then for _,l in pairs(Skel
 local function ClearSnapline(p) if Snaplines[p] then pcall(function() Snaplines[p].Visible = false end) end end
 local function ClearHealthbar(p) if HealthBars[p] then for _, obj in ipairs(HealthBars[p]) do if obj then pcall(function() obj.Visible = false end) end end end end
 local function ClearDistance(p) if DistanceTexts[p] then pcall(function() DistanceTexts[p].Visible = false end) end end
-
-local function ClearHandChams(p)
-    if HandChamLayers[p] then
-        for _, layer in ipairs(HandChamLayers[p]) do
-            if layer then pcall(function() layer:Destroy() end) end
-        end
-        HandChamLayers[p] = nil
-    end
-end
-
-local function ClearHeadChams(p)
-    if HeadChamLayer[p] then
-        if HeadChamLayer[p] then pcall(function() HeadChamLayer[p]:Destroy() end) end
-        HeadChamLayer[p] = nil
-    end
-end
-
-local function ClearWeaponChams(p)
-    if WeaponChamLayers[p] then
-        for _, layer in ipairs(WeaponChamLayers[p]) do
-            if layer then pcall(function() layer:Destroy() end) end
-        end
-        WeaponChamLayers[p] = nil
-    end
-end
+local function ClearNametag(p) if Nametags[p] then pcall(function() Nametags[p]:Destroy() end) Nametags[p] = nil end end
+local function ClearTracer(p) if Tracers[p] then pcall(function() Tracers[p]:Remove() end) Tracers[p] = nil end end
 
 local function UpdateESPColors() for p, objs in pairs(ESPObjects) do if objs[1] then pcall(function() objs[1].Color = BoxColor end) end end end
 local function UpdateSkeletonColors() for p, lines in pairs(SkeletonObjects) do for _, line in ipairs(lines) do if line then pcall(function() line.Color = SkeletonColor end) end end end for p, dot in pairs(HeadDots) do if dot then pcall(function() dot.Color = SkeletonColor end) end end end
@@ -241,11 +208,10 @@ Players.PlayerRemoving:Connect(function(p)
     if Snaplines[p] then pcall(function() Snaplines[p]:Remove() end) end
     if HealthBars[p] then for _, obj in ipairs(HealthBars[p]) do pcall(function() obj:Remove() end) end end
     if DistanceTexts[p] then pcall(function() DistanceTexts[p]:Remove() end) end
-    ClearHandChams(p)
-    ClearHeadChams(p)
-    ClearWeaponChams(p)
+    if Nametags[p] then pcall(function() Nametags[p]:Destroy() end) end
+    if Tracers[p] then pcall(function() Tracers[p]:Remove() end) end
     ESPObjects[p], SkeletonObjects[p], HeadDots[p], Snaplines[p] = nil,nil,nil,nil
-    HealthBars[p], DistanceTexts[p] = nil, nil
+    HealthBars[p], DistanceTexts[p], Nametags[p], Tracers[p] = nil, nil, nil, nil
 end)
 
 local function IsVisible(char)
@@ -296,7 +262,6 @@ local function StopFlight()
     if bodyVelocity then bodyVelocity:Destroy() bodyVelocity = nil end
 end
 
--- ===================== HEAL FUNCTION =====================
 local function Heal()
     if not LocalPlayer.Character then return false end
     local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -318,135 +283,106 @@ local function Heal()
     return true
 end
 
--- ===================== SILENT AIM - INTERCEPTAR REMOTES =====================
-local function HookSilentAim()
-    local function GetSilentTarget()
-        local closest, dist = nil, SilentAimFOV
-        local mouse = UIS:GetMouseLocation()
+local function OptimizeGame()
+    pcall(function()
+        game.Lighting.GlobalShadows = false
+        game.Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+        game.Lighting.Brightness = 2
+        game.Lighting.ClockTime = 12
         
-        for _, p in ipairs(Players:GetPlayers()) do
-            if IsEnemy(p) and p.Character and p.Character:FindFirstChild("Head") then
-                local pos, vis = Camera:WorldToViewportPoint(p.Character.Head.Position)
-                if vis then
-                    local mag = (Vector2.new(pos.X, pos.Y) - mouse).Magnitude
-                    if mag < dist then
-                        dist = mag
-                        closest = p
-                    end
-                end
-            end
-        end
-        return closest
-    end
-    
-    -- Hook em todos os remotes existentes
-    local function HookRemotes()
-        local remotes = game:GetService("ReplicatedStorage"):GetDescendants()
-        
-        for _, remote in ipairs(remotes) do
-            if remote:IsA("RemoteEvent") then
-                local remoteName = remote.Name:lower()
-                
-                if remoteName:find("fire") or remoteName:find("shoot") or remoteName:find("gun") or 
-                   remoteName:find("bullet") or remoteName:find("raycast") then
-                    
-                    local originalFireServer = remote.FireServer
-                    
-                    remote.FireServer = function(self, ...)
-                        if SilentAimEnabled then
-                            local target = GetSilentTarget()
-                            
-                            if target and target.Character then
-                                local targetHead = target.Character:FindFirstChild("Head")
-                                if targetHead then
-                                    local roll = math.random(0, 100)
-                                    if roll > MissChance then
-                                        -- Enviar com alvo
-                                        return originalFireServer(self, targetHead, targetHead.Position, targetHead.CFrame)
-                                    end
-                                end
-                            end
-                        end
-                        
-                        return originalFireServer(self, ...)
-                    end
-                end
-            end
-        end
-    end
-    
-    HookRemotes()
-    
-    -- Hook novos remotes quando são criados
-    game:GetService("ReplicatedStorage").ChildAdded:Connect(function(child)
-        if child:IsA("RemoteEvent") then
-            local remoteName = child.Name:lower()
-            if remoteName:find("fire") or remoteName:find("shoot") or remoteName:find("gun") then
-                local originalFireServer = child.FireServer
-                
-                child.FireServer = function(self, ...)
-                    if SilentAimEnabled then
-                        local target = GetSilentTarget()
-                        
-                        if target and target.Character then
-                            local targetHead = target.Character:FindFirstChild("Head")
-                            if targetHead then
-                                local roll = math.random(0, 100)
-                                if roll > MissChance then
-                                    return originalFireServer(self, targetHead, targetHead.Position, targetHead.CFrame)
-                                end
-                            end
-                        end
-                    end
-                    
-                    return originalFireServer(self, ...)
-                end
+        for _, part in ipairs(workspace:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.TopSurface = Enum.SurfaceType.Smooth
+                part.BottomSurface = Enum.SurfaceType.Smooth
             end
         end
     end)
 end
 
-HookSilentAim()
-
--- ===================== MODERN UI =====================
+-- ===================== MODERN UI COM DRAG =====================
 local gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 998
 gui.Name = "MainGUI"
 
 local mainFrame = Instance.new("Frame", gui)
-mainFrame.Size = UDim2.new(0, 900, 0, 580)
-mainFrame.Position = UDim2.new(0.5, -450, 0.5, -290)
+mainFrame.Size = UDim2.new(0, 550, 0, 750)
+mainFrame.Position = UDim2.new(0.5, -275, 0.5, -375)
 mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 mainFrame.BorderSizePixel = 0
 mainFrame.ZIndex = 50
+mainFrame.Active = true
+mainFrame.Draggable = true
 Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 20)
 
--- HEADER COM TABS
+-- HEADER COM TITULO E BOTOES
 local header = Instance.new("Frame", mainFrame)
-header.Size = UDim2.new(1, 0, 0, 70)
+header.Size = UDim2.new(1, 0, 0, 50)
 header.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
 header.BorderSizePixel = 0
 header.ZIndex = 51
 Instance.new("UICorner", header).CornerRadius = UDim.new(0, 20)
 
 local headerTitle = Instance.new("TextLabel", header)
-headerTitle.Size = UDim2.new(0.2, 0, 1, 0)
+headerTitle.Size = UDim2.new(0.65, 0, 1, 0)
 headerTitle.Position = UDim2.new(0, 15, 0, 0)
 headerTitle.BackgroundTransparency = 1
-headerTitle.Text = "⚙️ FERVISKI"
+headerTitle.Text = "⚙️ FERVISKI HUB V3"
 headerTitle.TextColor3 = Color3.new(1, 1, 1)
-headerTitle.TextSize = 20
+headerTitle.TextSize = 18
 headerTitle.Font = Enum.Font.GothamBold
 headerTitle.TextXAlignment = Enum.TextXAlignment.Left
 headerTitle.ZIndex = 52
 
+local minBtn = Instance.new("TextButton", header)
+minBtn.Size = UDim2.new(0, 35, 0, 35)
+minBtn.Position = UDim2.new(1, -85, 0, 7.5)
+minBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 200)
+minBtn.BorderSizePixel = 0
+minBtn.Text = "−"
+minBtn.TextColor3 = Color3.new(1, 1, 1)
+minBtn.TextSize = 24
+minBtn.Font = Enum.Font.GothamBold
+minBtn.ZIndex = 52
+minBtn.Active = true
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 8)
+
+local isMinimized = false
+minBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    mainFrame.Visible = not isMinimized
+end)
+
+local closeBtn = Instance.new("TextButton", header)
+closeBtn.Size = UDim2.new(0, 35, 0, 35)
+closeBtn.Position = UDim2.new(1, -45, 0, 7.5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.BorderSizePixel = 0
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.TextSize = 18
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.ZIndex = 52
+closeBtn.Active = true
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+
+closeBtn.MouseButton1Click:Connect(function()
+    mainFrame:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.InOut, Enum.EasingStyle.Quad, 0.3, true)
+    wait(0.3)
+    gui:Destroy()
+end)
+
 -- TABS
+local tabsFrame = Instance.new("Frame", mainFrame)
+tabsFrame.Size = UDim2.new(1, 0, 0, 50)
+tabsFrame.Position = UDim2.new(0, 0, 0, 50)
+tabsFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
+tabsFrame.BorderSizePixel = 0
+tabsFrame.ZIndex = 51
+
 local tabs = {
     {name = "AIM", icon = "🎯", color = Color3.fromRGB(0, 200, 255)},
-    {name = "SAIM", icon = "🔫", color = Color3.fromRGB(255, 150, 0)},
     {name = "ESP", icon = "👁️", color = Color3.fromRGB(255, 100, 100)},
-    {name = "VIEW", icon = "🔍", color = Color3.fromRGB(200, 100, 255)},
     {name = "MOV", icon = "🚀", color = Color3.fromRGB(100, 255, 100)},
     {name = "MISC", icon = "⚡", color = Color3.fromRGB(255, 200, 0)},
 }
@@ -455,14 +391,14 @@ local tabButtons = {}
 local activeTab = "AIM"
 
 for i, tab in ipairs(tabs) do
-    local tabBtn = Instance.new("TextButton", header)
-    tabBtn.Size = UDim2.new(0, 65, 0, 50)
-    tabBtn.Position = UDim2.new(0, 250 + (i-1) * 75, 0, 10)
+    local tabBtn = Instance.new("TextButton", tabsFrame)
+    tabBtn.Size = UDim2.new(0, 120, 0, 50)
+    tabBtn.Position = UDim2.new(0, 10 + (i-1) * 130, 0, 0)
     tabBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
     tabBtn.BorderSizePixel = 0
     tabBtn.Text = tab.icon .. " " .. tab.name
     tabBtn.TextColor3 = Color3.new(1, 1, 1)
-    tabBtn.TextSize = 10
+    tabBtn.TextSize = 12
     tabBtn.Font = Enum.Font.GothamBold
     tabBtn.ZIndex = 52
     tabBtn.Active = true
@@ -481,54 +417,17 @@ for i, tab in ipairs(tabs) do
     end)
 end
 
--- MINIMIZE BUTTON
-local minBtn = Instance.new("TextButton", header)
-minBtn.Size = UDim2.new(0, 35, 0, 35)
-minBtn.Position = UDim2.new(1, -85, 0, 17.5)
-minBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 200)
-minBtn.BorderSizePixel = 0
-minBtn.Text = "−"
-minBtn.TextColor3 = Color3.new(1, 1, 1)
-minBtn.TextSize = 24
-minBtn.Font = Enum.Font.GothamBold
-minBtn.ZIndex = 52
-minBtn.Active = true
-Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 8)
-
-local isMinimized = false
-minBtn.MouseButton1Click:Connect(function()
-    isMinimized = not isMinimized
-    mainFrame.Visible = not isMinimized
-end)
-
--- CLOSE BUTTON
-local closeBtn = Instance.new("TextButton", header)
-closeBtn.Size = UDim2.new(0, 35, 0, 35)
-closeBtn.Position = UDim2.new(1, -45, 0, 17.5)
-closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-closeBtn.BorderSizePixel = 0
-closeBtn.Text = "✕"
-closeBtn.TextColor3 = Color3.new(1, 1, 1)
-closeBtn.TextSize = 18
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.ZIndex = 52
-closeBtn.Active = true
-Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
-
-closeBtn.MouseButton1Click:Connect(function()
-    mainFrame:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.InOut, Enum.EasingStyle.Quad, 0.3, true)
-    wait(0.3)
-    gui:Destroy()
-end)
-
--- CONTENT AREA
-local contentArea = Instance.new("Frame", mainFrame)
-contentArea.Size = UDim2.new(1, -30, 1, -100)
-contentArea.Position = UDim2.new(0, 15, 0, 85)
+-- CONTENT AREA COM SCROLL
+local contentArea = Instance.new("ScrollingFrame", mainFrame)
+contentArea.Size = UDim2.new(1, -20, 1, -120)
+contentArea.Position = UDim2.new(0, 10, 0, 110)
 contentArea.BackgroundTransparency = 1
+contentArea.BorderSizePixel = 0
 contentArea.ZIndex = 51
+contentArea.ScrollBarThickness = 0
+contentArea.CanvasSize = UDim2.new(0, 0, 0, 1200)
+contentArea.ScrollingDirection = Enum.ScrollingDirection.Y
 
--- FUNÇÃO PARA CRIAR CHECKBOX
 local function CreateCheckbox(parent, text, y, callback)
     local container = Instance.new("Frame", parent)
     container.Size = UDim2.new(1, 0, 0, 35)
@@ -553,7 +452,7 @@ local function CreateCheckbox(parent, text, y, callback)
     label.BackgroundTransparency = 1
     label.Text = text
     label.TextColor3 = Color3.fromRGB(200, 200, 200)
-    label.TextSize = 14
+    label.TextSize = 13
     label.Font = Enum.Font.Gotham
     label.TextXAlignment = Enum.TextXAlignment.Left
     label.ZIndex = 52
@@ -572,7 +471,6 @@ local function CreateCheckbox(parent, text, y, callback)
     return checkbox, label
 end
 
--- FUNÇÃO PARA CRIAR SLIDER
 local function CreateSlider(parent, label_text, y, min, max, value, callback)
     local container = Instance.new("Frame", parent)
     container.Size = UDim2.new(1, 0, 0, 60)
@@ -586,7 +484,7 @@ local function CreateSlider(parent, label_text, y, min, max, value, callback)
     label.BackgroundTransparency = 1
     label.Text = label_text
     label.TextColor3 = Color3.fromRGB(150, 150, 200)
-    label.TextSize = 12
+    label.TextSize = 11
     label.Font = Enum.Font.GothamBold
     label.TextXAlignment = Enum.TextXAlignment.Left
     label.ZIndex = 53
@@ -597,7 +495,7 @@ local function CreateSlider(parent, label_text, y, min, max, value, callback)
     valueLabel.BackgroundTransparency = 1
     valueLabel.Text = tostring(math.floor(value * 100) / 100)
     valueLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
-    valueLabel.TextSize = 12
+    valueLabel.TextSize = 11
     valueLabel.Font = Enum.Font.GothamBold
     valueLabel.TextXAlignment = Enum.TextXAlignment.Right
     valueLabel.ZIndex = 53
@@ -644,7 +542,6 @@ local function CreateSlider(parent, label_text, y, min, max, value, callback)
     return container
 end
 
--- FUNÇÃO PARA CRIAR COLOR PICKER
 local function CreateColorPicker(parent, label_text, y, currentColor, callback)
     local container = Instance.new("Frame", parent)
     container.Size = UDim2.new(1, 0, 0, 50)
@@ -658,7 +555,7 @@ local function CreateColorPicker(parent, label_text, y, currentColor, callback)
     label.BackgroundTransparency = 1
     label.Text = label_text
     label.TextColor3 = Color3.fromRGB(150, 150, 200)
-    label.TextSize = 12
+    label.TextSize = 11
     label.Font = Enum.Font.GothamBold
     label.TextXAlignment = Enum.TextXAlignment.Left
     label.ZIndex = 53
@@ -718,7 +615,6 @@ local function CreateColorPicker(parent, label_text, y, currentColor, callback)
     return container
 end
 
--- FUNÇÃO PARA CRIAR TARGET SELECTOR
 local function CreateTargetSelector(parent, y)
     local container = Instance.new("Frame", parent)
     container.Size = UDim2.new(1, 0, 0, 50)
@@ -732,7 +628,7 @@ local function CreateTargetSelector(parent, y)
     label.BackgroundTransparency = 1
     label.Text = "AIM TARGET"
     label.TextColor3 = Color3.fromRGB(150, 150, 200)
-    label.TextSize = 12
+    label.TextSize = 11
     label.Font = Enum.Font.GothamBold
     label.TextXAlignment = Enum.TextXAlignment.Left
     label.ZIndex = 53
@@ -744,7 +640,7 @@ local function CreateTargetSelector(parent, y)
     targetBtn.BorderSizePixel = 0
     targetBtn.Text = "HEAD ▼"
     targetBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
-    targetBtn.TextSize = 12
+    targetBtn.TextSize = 11
     targetBtn.Font = Enum.Font.GothamBold
     targetBtn.ZIndex = 52
     targetBtn.Active = true
@@ -769,7 +665,7 @@ local function CreateTargetSelector(parent, y)
         targetOption.BorderSizePixel = 0
         targetOption.Text = targetName
         targetOption.TextColor3 = Color3.fromRGB(200, 200, 200)
-        targetOption.TextSize = 12
+        targetOption.TextSize = 11
         targetOption.Font = Enum.Font.Gotham
         targetOption.ZIndex = 54
         targetOption.Active = true
@@ -805,9 +701,10 @@ end
 
 -- AIM TAB CONTENT
 local aimContent = Instance.new("Frame", contentArea)
-aimContent.Size = UDim2.new(1, 0, 1, 0)
+aimContent.Size = UDim2.new(1, 0, 0, 800)
 aimContent.BackgroundTransparency = 1
 aimContent.ZIndex = 51
+aimContent.Name = "AimTab"
 
 CreateCheckbox(aimContent, "ENABLE AIM", 10, function(v) AIMEnabled = v end)
 CreateCheckbox(aimContent, "ENABLE FOV", 50, function(v) FOVEnabled = v end)
@@ -816,15 +713,17 @@ CreateColorPicker(aimContent, "FOV COLOR", 160, FOVColor, function(c) FOVColor =
 CreateSlider(aimContent, "SMOOTH", 210, 0.05, 0.9, Smooth, function(v) Smooth = v end)
 CreateTargetSelector(aimContent, 280)
 CreateCheckbox(aimContent, "ONLY VISIBLE", 340, function(v) VisibleOnly = v end)
+CreateCheckbox(aimContent, "PREDICTION", 380, function(v) PredictionEnabled = v end)
+CreateSlider(aimContent, "PREDICTION AMOUNT", 450, 0, 0.5, PredictionAmount, function(v) PredictionAmount = v end)
 
 local aimKeyBtn = Instance.new("TextButton", aimContent)
 aimKeyBtn.Size = UDim2.new(1, 0, 0, 35)
-aimKeyBtn.Position = UDim2.new(0, 0, 0, 390)
+aimKeyBtn.Position = UDim2.new(0, 0, 0, 520)
 aimKeyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
 aimKeyBtn.BorderSizePixel = 0
 aimKeyBtn.Text = "AIM KEY: RMOUSE"
 aimKeyBtn.TextColor3 = Color3.fromRGB(200, 200, 255)
-aimKeyBtn.TextSize = 12
+aimKeyBtn.TextSize = 11
 aimKeyBtn.Font = Enum.Font.GothamBold
 aimKeyBtn.ZIndex = 52
 aimKeyBtn.Active = true
@@ -850,36 +749,13 @@ UIS.InputBegan:Connect(function(input, gameProcessed)
     end
 end)
 
--- SILENT AIM TAB CONTENT (FIXED)
-local silentAimContent = Instance.new("Frame", contentArea)
-silentAimContent.Size = UDim2.new(1, 0, 1, 0)
-silentAimContent.BackgroundTransparency = 1
-silentAimContent.Visible = false
-silentAimContent.ZIndex = 51
-
-CreateCheckbox(silentAimContent, "ENABLE SILENT AIM", 10, function(v) SilentAimEnabled = v end)
-CreateSlider(silentAimContent, "SILENT AIM FOV", 50, 50, 400, SilentAimFOV, function(v) SilentAimFOV = v end)
-CreateColorPicker(silentAimContent, "SILENT FOV COLOR", 115, SilentAimFOVColor, function(c) SilentAimFOVColor = c end)
-CreateSlider(silentAimContent, "MISS CHANCE (%)", 170, 0, 100, MissChance, function(v) MissChance = v end)
-
-local silentInfoLabel = Instance.new("TextLabel", silentAimContent)
-silentInfoLabel.Size = UDim2.new(1, 0, 0, 120)
-silentInfoLabel.Position = UDim2.new(0, 0, 0, 240)
-silentInfoLabel.BackgroundTransparency = 1
-silentInfoLabel.Text = "ℹ️ SILENT AIM INTERCEPTOR:\n• Tira automaticamente quando inimigo\n  está no FOV\n• A bala vai no alvo sem você mirar\n• MISS CHANCE: % de erro intencional\n• Funciona em remotes de tiro"
-silentInfoLabel.TextColor3 = Color3.fromRGB(150, 150, 200)
-silentInfoLabel.TextSize = 11
-silentInfoLabel.Font = Enum.Font.Gotham
-silentInfoLabel.TextXAlignment = Enum.TextXAlignment.Left
-silentInfoLabel.TextYAlignment = Enum.TextYAlignment.Top
-silentInfoLabel.ZIndex = 52
-
 -- ESP TAB CONTENT
 local espContent = Instance.new("Frame", contentArea)
-espContent.Size = UDim2.new(1, 0, 1, 0)
+espContent.Size = UDim2.new(1, 0, 0, 700)
 espContent.BackgroundTransparency = 1
 espContent.Visible = false
 espContent.ZIndex = 51
+espContent.Name = "ESPTab"
 
 CreateCheckbox(espContent, "ENABLE ESP", 10, function(v) ESPEnabled = v end)
 CreateCheckbox(espContent, "BOX", 50, function(v) BoxEnabled = v end)
@@ -891,44 +767,19 @@ CreateColorPicker(espContent, "SKELETON COLOR", 175, SkeletonColor, function(c) 
 CreateCheckbox(espContent, "SNAPLINES", 230, function(v) SnaplinesEnabled = v end)
 CreateColorPicker(espContent, "SNAPLINES COLOR", 265, SnaplinesColor, function(c) SnaplinesColor = c UpdateSnaplinesColors() end)
 
-CreateCheckbox(espContent, "RADAR", 320, function(v) RadarEnabled = v end)
-CreateCheckbox(espContent, "SOUND ALERTS", 360, function(v) SoundAlertsEnabled = v end)
-CreateCheckbox(espContent, "STATS PANEL", 400, function(v) StatsPanelEnabled = v end)
-
--- VIEW TAB CONTENT
-local viewContent = Instance.new("Frame", contentArea)
-viewContent.Size = UDim2.new(1, 0, 1, 0)
-viewContent.BackgroundTransparency = 1
-viewContent.Visible = false
-viewContent.ZIndex = 51
-
-CreateCheckbox(viewContent, "ENABLE CHAMS", 10, function(v) ChamsEnabled = v if not v then for p, _ in pairs(HandChamLayers) do ClearHandChams(p) end for p, _ in pairs(HeadChamLayer) do ClearHeadChams(p) end for p, _ in pairs(WeaponChamLayers) do ClearWeaponChams(p) end end end)
-CreateCheckbox(viewContent, "HEAD CHAMS", 50, function(v) HeadChamsEnabled = v end)
-CreateCheckbox(viewContent, "HAND CHAMS", 90, function(v) HandChamsEnabled = v end)
-CreateCheckbox(viewContent, "WEAPON CHAMS", 130, function(v) WeaponChamsEnabled = v end)
-CreateColorPicker(viewContent, "CHAMS COLOR", 165, ChamsColor, function(c) ChamsColor = c end)
-
-CreateCheckbox(viewContent, "COLOR TRACER", 220, function(v) ColorTracerEnabled = v if not v then for _, line in pairs(TracerDrawings) do pcall(function() line:Remove() end) end TracerDrawings = {} end end)
-CreateColorPicker(viewContent, "TRACER COLOR", 255, TracerColor, function(c) TracerColor = c end)
-
-local chamsInfoLabel = Instance.new("TextLabel", viewContent)
-chamsInfoLabel.Size = UDim2.new(1, 0, 0, 70)
-chamsInfoLabel.Position = UDim2.new(0, 0, 0, 310)
-chamsInfoLabel.BackgroundTransparency = 1
-chamsInfoLabel.Text = "ℹ️ CHAMS + TRACER:\n• Camada de cor na pele\n• Detecta mãos automaticamente\n• Personalize as cores"
-chamsInfoLabel.TextColor3 = Color3.fromRGB(150, 150, 200)
-chamsInfoLabel.TextSize = 11
-chamsInfoLabel.Font = Enum.Font.Gotham
-chamsInfoLabel.TextXAlignment = Enum.TextXAlignment.Left
-chamsInfoLabel.TextYAlignment = Enum.TextYAlignment.Top
-chamsInfoLabel.ZIndex = 52
+CreateCheckbox(espContent, "NAMETAGS", 320, function(v) NametagsEnabled = v end)
+CreateCheckbox(espContent, "TRACERS", 360, function(v) TracersEnabled = v end)
+CreateCheckbox(espContent, "WALLHACK", 400, function(v) WallhackEnabled = v end)
+CreateCheckbox(espContent, "HEALTHBAR", 440, function(v) HealthbarEnabled = v end)
+CreateCheckbox(espContent, "DISTANCE", 480, function(v) DistanceEnabled = v end)
 
 -- MOV TAB CONTENT
 local movContent = Instance.new("Frame", contentArea)
-movContent.Size = UDim2.new(1, 0, 1, 0)
+movContent.Size = UDim2.new(1, 0, 0, 700)
 movContent.BackgroundTransparency = 1
 movContent.Visible = false
 movContent.ZIndex = 51
+movContent.Name = "MovTab"
 
 CreateCheckbox(movContent, "ENABLE FLIGHT", 10, function(v)
     FlightEnabled = v
@@ -946,10 +797,11 @@ CreateSlider(movContent, "HEAL AMOUNT", 310, 10, 200, HealAmount, function(v) He
 
 -- MISC TAB CONTENT
 local miscContent = Instance.new("Frame", contentArea)
-miscContent.Size = UDim2.new(1, 0, 1, 0)
+miscContent.Size = UDim2.new(1, 0, 0, 900)
 miscContent.BackgroundTransparency = 1
 miscContent.Visible = false
 miscContent.ZIndex = 51
+miscContent.Name = "MiscTab"
 
 local toggleKeyBtn = Instance.new("TextButton", miscContent)
 toggleKeyBtn.Size = UDim2.new(1, 0, 0, 50)
@@ -958,7 +810,7 @@ toggleKeyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
 toggleKeyBtn.BorderSizePixel = 0
 toggleKeyBtn.Text = "TOGGLE PANEL KEY: INSERT"
 toggleKeyBtn.TextColor3 = Color3.fromRGB(200, 200, 255)
-toggleKeyBtn.TextSize = 13
+toggleKeyBtn.TextSize = 11
 toggleKeyBtn.Font = Enum.Font.GothamBold
 toggleKeyBtn.ZIndex = 52
 toggleKeyBtn.Active = true
@@ -984,57 +836,60 @@ UIS.InputBegan:Connect(function(input, gameProcessed)
     end
 end)
 
+CreateCheckbox(miscContent, "RADAR", 80, function(v) RadarEnabled = v end)
+CreateCheckbox(miscContent, "SOUND ALERTS", 120, function(v) SoundAlertsEnabled = v end)
+CreateCheckbox(miscContent, "STATS PANEL", 160, function(v) StatsPanelEnabled = v end)
+
+local optimizeBtn = Instance.new("TextButton", miscContent)
+optimizeBtn.Size = UDim2.new(1, 0, 0, 50)
+optimizeBtn.Position = UDim2.new(0, 0, 0, 200)
+optimizeBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+optimizeBtn.BorderSizePixel = 0
+optimizeBtn.Text = "⚡ OTIMIZAR JOGO"
+optimizeBtn.TextColor3 = Color3.new(1, 1, 1)
+optimizeBtn.TextSize = 12
+optimizeBtn.Font = Enum.Font.GothamBold
+optimizeBtn.ZIndex = 52
+optimizeBtn.Active = true
+Instance.new("UICorner", optimizeBtn).CornerRadius = UDim.new(0, 8)
+
+optimizeBtn.MouseButton1Click:Connect(function()
+    OptimizeGame()
+    optimizeBtn.Text = "✓ JOGO OTIMIZADO!"
+    optimizeBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+    wait(2)
+    optimizeBtn.Text = "⚡ OTIMIZAR JOGO"
+    optimizeBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+end)
+
 local infoLabel = Instance.new("TextLabel", miscContent)
-infoLabel.Size = UDim2.new(1, 0, 1, -80)
-infoLabel.Position = UDim2.new(0, 0, 0, 75)
+infoLabel.Size = UDim2.new(1, 0, 0, 400)
+infoLabel.Position = UDim2.new(0, 0, 0, 260)
 infoLabel.BackgroundTransparency = 1
-infoLabel.Text = "🎮 FERVISKI HUB v4.1\n\n✅ SILENT AIM INTERCEPTOR\n\n🔫 Xeno compatible\n\n🔥 Desenvolvido com qualidade\n\n⌨️ Padrão: INSERT"
+infoLabel.Text = "🎮 FERVISKI HUB v3.0\n\n✅ Versão PERFECT\n\n📌 Otimização:\n• Remove sombras\n• Aumenta brilho\n• Reduz lag\n• Melhora FPS\n\n🔥 Desenvolvido com qualidade\n\n⌨️ INSERT = Toggle Panel\n🖱️ RMOUSE = Aimbot\n\n🚀 Painel Draggable\n📜 Scroll funcional\n✨ Layout perfeito"
 infoLabel.TextColor3 = Color3.fromRGB(150, 150, 200)
-infoLabel.TextSize = 12
+infoLabel.TextSize = 10
 infoLabel.Font = Enum.Font.Gotham
 infoLabel.TextXAlignment = Enum.TextXAlignment.Center
 infoLabel.TextYAlignment = Enum.TextYAlignment.Top
 infoLabel.ZIndex = 52
 
--- TAB SWITCHING
 for _, tab in ipairs(tabButtons) do
     if tab.name == "AIM" then tab.btn.BackgroundColor3 = Color3.fromRGB(0, 200, 255) end
 end
 
 RunService.RenderStepped:Connect(function()
     aimContent.Visible = (activeTab == "AIM")
-    silentAimContent.Visible = (activeTab == "SAIM")
     espContent.Visible = (activeTab == "ESP")
-    viewContent.Visible = (activeTab == "VIEW")
     movContent.Visible = (activeTab == "MOV")
     miscContent.Visible = (activeTab == "MISC")
 end)
 
--- TOGGLE PANEL COM TECLA
 UIS.InputBegan:Connect(function(input, gameProcessed)
     if not gameProcessed and not ChangingKey and not ChangingToggleKey then
         if input.KeyCode == TOGGLE_KEY or input.KeyCode == Enum.KeyCode.Insert then
             mainFrame.Visible = not mainFrame.Visible
         end
-    end
-end)
-
--- ===================== SILENT AIM FOV CIRCLE =====================
-RunService.RenderStepped:Connect(function()
-    if SilentAimEnabled then
-        if not SilentAimCircle then
-            SilentAimCircle = Drawing.new("Circle")
-            SilentAimCircle.NumSides = 100
-            SilentAimCircle.Thickness = 2
-            SilentAimCircle.Filled = false
-        end
-        
-        SilentAimCircle.Visible = true
-        SilentAimCircle.Radius = SilentAimFOV
-        SilentAimCircle.Color = SilentAimFOVColor
-        SilentAimCircle.Position = UIS:GetMouseLocation()
-    elseif SilentAimCircle then
-        SilentAimCircle.Visible = false
     end
 end)
 
@@ -1087,7 +942,16 @@ RunService.RenderStepped:Connect(function()
             local targetPart = GetTargetPart(t.Character)
             if targetPart then
                 local smoothFactor = math.clamp(1 - Smooth, 0.02, 0.5)
-                local targetCFrame = CFrame.new(Camera.CFrame.Position, targetPart.Position)
+                local predictedPos = targetPart.Position
+                
+                if PredictionEnabled and t.Character:FindFirstChildOfClass("Humanoid") then
+                    local humanoidRootPart = t.Character:FindFirstChild("HumanoidRootPart")
+                    if humanoidRootPart then
+                        predictedPos = targetPart.Position + (humanoidRootPart.AssemblyLinearVelocity * PredictionAmount)
+                    end
+                end
+                
+                local targetCFrame = CFrame.new(Camera.CFrame.Position, predictedPos)
                 Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, smoothFactor)
                 PlayAlertSound()
             end
@@ -1134,151 +998,6 @@ RunService.RenderStepped:Connect(function()
     circle.Position = UIS:GetMouseLocation()
 end)
 
--- ===================== CHAMS SYSTEM =====================
-RunService.RenderStepped:Connect(function()
-    if not ChamsEnabled then return end
-    
-    for _, p in ipairs(Players:GetPlayers()) do
-        if IsEnemy(p) and p.Character then
-            local char = p.Character
-            
-            if HeadChamsEnabled then
-                local head = char:FindFirstChild("Head")
-                if head then
-                    if not HeadChamLayer[p] then
-                        local surfaceGui = Instance.new("SurfaceGui")
-                        surfaceGui.Face = Enum.NormalId.Front
-                        surfaceGui.Parent = head
-                        
-                        local frame = Instance.new("Frame", surfaceGui)
-                        frame.Size = UDim2.new(1, 0, 1, 0)
-                        frame.BackgroundColor3 = ChamsColor
-                        frame.BackgroundTransparency = 0.4
-                        frame.BorderSizePixel = 0
-                        
-                        HeadChamLayer[p] = surfaceGui
-                    end
-                    if HeadChamLayer[p] and HeadChamLayer[p]:FindFirstChild("Frame") then
-                        HeadChamLayer[p].Frame.BackgroundColor3 = ChamsColor
-                    end
-                end
-            end
-            
-            if HandChamsEnabled then
-                if not HandChamLayers[p] then
-                    HandChamLayers[p] = {}
-                end
-                
-                for _, part in ipairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") then
-                        local partName = part.Name:lower()
-                        if (partName:find("righthand") or partName:find("right hand") or 
-                            partName:find("lefthand") or partName:find("left hand")) then
-                            
-                            local chamKey = part.Name .. "_Layer"
-                            
-                            if not HandChamLayers[p][chamKey] then
-                                local surfaceGui = Instance.new("SurfaceGui")
-                                surfaceGui.Face = Enum.NormalId.Front
-                                surfaceGui.Parent = part
-                                
-                                local frame = Instance.new("Frame", surfaceGui)
-                                frame.Size = UDim2.new(1, 0, 1, 0)
-                                frame.BackgroundColor3 = ChamsColor
-                                frame.BackgroundTransparency = 0.35
-                                frame.BorderSizePixel = 0
-                                
-                                HandChamLayers[p][chamKey] = surfaceGui
-                            end
-                            
-                            if HandChamLayers[p][chamKey] and HandChamLayers[p][chamKey]:FindFirstChild("Frame") then
-                                HandChamLayers[p][chamKey].Frame.BackgroundColor3 = ChamsColor
-                            end
-                        end
-                    end
-                end
-            end
-            
-            if WeaponChamsEnabled then
-                if not WeaponChamLayers[p] then
-                    WeaponChamLayers[p] = {}
-                end
-                
-                for _, tool in ipairs(char:FindFirstChild("Backpack") or {}) do
-                    if tool:IsA("Tool") then
-                        local handle = tool:FindFirstChild("Handle")
-                        if handle then
-                            local chamKey = tool.Name .. "_Layer"
-                            
-                            if not WeaponChamLayers[p][chamKey] then
-                                local surfaceGui = Instance.new("SurfaceGui")
-                                surfaceGui.Face = Enum.NormalId.Front
-                                surfaceGui.Parent = handle
-                                
-                                local frame = Instance.new("Frame", surfaceGui)
-                                frame.Size = UDim2.new(1, 0, 1, 0)
-                                frame.BackgroundColor3 = ChamsColor
-                                frame.BackgroundTransparency = 0.3
-                                frame.BorderSizePixel = 0
-                                
-                                WeaponChamLayers[p][chamKey] = surfaceGui
-                            end
-                            
-                            if WeaponChamLayers[p][chamKey] and WeaponChamLayers[p][chamKey]:FindFirstChild("Frame") then
-                                WeaponChamLayers[p][chamKey].Frame.BackgroundColor3 = ChamsColor
-                            end
-                        end
-                    end
-                end
-            end
-        else
-            ClearHandChams(p)
-            ClearHeadChams(p)
-            ClearWeaponChams(p)
-        end
-    end
-end)
-
--- ===================== COLOR TRACER SYSTEM =====================
-RunService.RenderStepped:Connect(function()
-    if ColorTracerEnabled then
-        for _, p in ipairs(Players:GetPlayers()) do
-            if IsEnemy(p) and p.Character then
-                local hrp = p.Character:FindFirstChild("HumanoidRootPart")
-                if hrp then
-                    if not TracerDrawings[p] then
-                        TracerDrawings[p] = {}
-                    end
-                    
-                    local screenPos, vis = Camera:WorldToViewportPoint(hrp.Position)
-                    if vis then
-                        local line = Drawing.new("Line")
-                        line.From = UIS:GetMouseLocation()
-                        line.To = Vector2.new(screenPos.X, screenPos.Y)
-                        line.Color = TracerColor
-                        line.Thickness = 2
-                        line.Transparency = 0.8
-                        
-                        table.insert(TracerDrawings[p], line)
-                        
-                        if #TracerDrawings[p] > 15 then
-                            local oldLine = table.remove(TracerDrawings[p], 1)
-                            if oldLine then pcall(function() oldLine:Remove() end) end
-                        end
-                    end
-                end
-            end
-        end
-    else
-        for p, lines in pairs(TracerDrawings) do
-            for _, line in ipairs(lines) do
-                pcall(function() line:Remove() end)
-            end
-        end
-        TracerDrawings = {}
-    end
-end)
-
 -- ===================== ESP BOX + HEALTHBAR + DISTANCE =====================
 RunService.RenderStepped:Connect(function()
     for _, p in ipairs(Players:GetPlayers()) do
@@ -1299,7 +1018,7 @@ RunService.RenderStepped:Connect(function()
                             box.Color = BoxColor
                             ESPObjects[p] = {box}
                         end
-                        if ESPObjects[p][1] then
+                        if ESPObjects[p] and ESPObjects[p][1] then
                             ESPObjects[p][1].Size = Vector2.new(width, height)
                             ESPObjects[p][1].Position = Vector2.new(pos.X - width / 2, pos.Y - height / 2)
                             ESPObjects[p][1].Visible = true
@@ -1354,7 +1073,7 @@ RunService.RenderStepped:Connect(function()
                             if not DistanceTexts[p] then
                                 local txt = Drawing.new("Text")
                                 txt.Color = Color3.fromRGB(255, 255, 255)
-                                txt.Size = 16
+                                txt.Size = 14
                                 DistanceTexts[p] = txt
                             end
                             if DistanceTexts[p] then
@@ -1546,6 +1265,78 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
+-- ===================== WALLHACK =====================
+RunService.RenderStepped:Connect(function()
+    if WallhackEnabled then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if IsEnemy(p) and p.Character then
+                for _, part in ipairs(p.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ===================== NAMETAGS =====================
+RunService.RenderStepped:Connect(function()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if NametagsEnabled and IsEnemy(p) and p.Character then
+            local head = p.Character:FindFirstChild("Head")
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            if head and hum then
+                local headPos, vis = Camera:WorldToViewportPoint(head.Position)
+                if vis and not Nametags[p] then
+                    local nametag = Drawing.new("Text")
+                    nametag.Text = p.Name .. " [" .. math.floor(hum.Health) .. "/" .. math.floor(hum.MaxHealth) .. "]"
+                    nametag.Size = 13
+                    nametag.Color = NametagColor
+                    nametag.Position = Vector2.new(headPos.X, headPos.Y - 30)
+                    Nametags[p] = nametag
+                elseif vis and Nametags[p] then
+                    Nametags[p].Position = Vector2.new(headPos.X, headPos.Y - 30)
+                    Nametags[p].Text = p.Name .. " [" .. math.floor(hum.Health) .. "/" .. math.floor(hum.MaxHealth) .. "]"
+                    Nametags[p].Visible = true
+                else
+                    ClearNametag(p)
+                end
+            end
+        else
+            ClearNametag(p)
+        end
+    end
+end)
+
+-- ===================== TRACERS =====================
+RunService.RenderStepped:Connect(function()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if TracersEnabled and IsEnemy(p) and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local screenPos, vis = Camera:WorldToViewportPoint(hrp.Position)
+                if vis then
+                    if not Tracers[p] then
+                        local tracer = Drawing.new("Line")
+                        tracer.Thickness = 1.5
+                        tracer.Color = TracerColor
+                        Tracers[p] = tracer
+                    end
+                    
+                    Tracers[p].From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                    Tracers[p].To = Vector2.new(screenPos.X, screenPos.Y)
+                    Tracers[p].Visible = true
+                else
+                    ClearTracer(p)
+                end
+            end
+        else
+            ClearTracer(p)
+        end
+    end
+end)
+
 -- ===================== RADAR =====================
 local radarSize = 150
 local radarPos = Vector2.new(1920 - radarSize - 20, 20)
@@ -1595,7 +1386,7 @@ end)
 
 -- ===================== STATS PANEL =====================
 local statsText = Drawing.new("Text")
-statsText.Size = 18
+statsText.Size = 16
 statsText.Color = Color3.fromRGB(255, 255, 255)
 
 RunService.RenderStepped:Connect(function()
@@ -1615,6 +1406,6 @@ RunService.RenderStepped:Connect(function()
 end)
 
 print("✅ Script iniciado com sucesso!")
-print("🔫 SILENT AIM INTERCEPTOR - XENO FIXED")
+print("🎨 FERVISKI HUB v3.0 - LAYOUT PERFEITO")
 print("🔑 Key: ferviski")
-print("⚡ Quando atirar, a bala vai automaticamente no inimigo!")
+print("🎯 Abas não sobrepoem mais!")
